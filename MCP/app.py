@@ -13,7 +13,7 @@ app = FastMCP(
 )
 
 @app.tool(
-	name="get-tables",
+	name="get_tables",
 	description="returns a list of all the database's tables and their columns"
 )
 async def get_tables() -> list[dict[str, str | list]]:
@@ -99,7 +99,7 @@ async def read(sql: str) -> list[list[str]]:
 	return response
 
 @app.tool(
-	name="execute-sql",
+	name="execute_sql",
 	description="for executing INSERT, UPDATE, and DELETE SQL"
 )
 async def execute_sql(sql: str) -> str:
@@ -134,7 +134,7 @@ async def execute_sql(sql: str) -> str:
 		return f"failed to execute sql: {ex}"
 
 @app.tool(
-	name="get-timestamp",
+	name="get_timestamp",
 	description="returns the current datetime"
 )
 async def get_curr_time() -> str:
@@ -146,7 +146,7 @@ async def get_curr_time() -> str:
 	return str(datetime.datetime.now())
 
 @app.tool(
-	name="rename-table",
+	name="rename_table",
 	description="renames a table in the database"
 )
 async def rename_table(old_name: str, new_name: str) -> str:
@@ -177,7 +177,7 @@ async def rename_table(old_name: str, new_name: str) -> str:
 		return f"failed to execute sql: {ex}"
 
 @app.tool(
-	name="rename-column",
+	name="rename_column",
 	description="renames a column of a table"
 )
 async def rename_column(table: str, old_name: str, new_name: str) -> str:
