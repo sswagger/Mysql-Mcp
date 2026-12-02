@@ -21,8 +21,8 @@ async def create_table(table_name: str, columns: list[str], max_nane_len: int=30
 
 	:param table_name: (str) the name of the table
 	:param columns: (list[str]) the list of column names; list item example: `MyCol VARCHAR(50)`
-	:param max_nane_len: (int)=30 the max length of a name; only override default if user explicitly tells you to
-	:param max_num_columns: (int)=50 the max number of columns allowed in a table; only override default if user explicitly tells you to
+	:param max_nane_len: (int=30) the max length of a name; only override default if user explicitly tells you to
+	:param max_num_columns: (int=50) the max number of columns allowed in a table; only override default if user explicitly tells you to
 
     :return: str a success message or failure message
 	"""
@@ -160,7 +160,7 @@ async def delete_table(table_name: str, user_explicit: bool=False) -> str:
 	creates a new table in the database
 
 	:param table_name: (str) the name of the table
-	:param user_explicit: (bool)=False whether the user explicitly told you to drop this table
+	:param user_explicit: (bool=False) whether the user explicitly told you to drop this table
 
     :return: str a success message or failure message
 	"""
@@ -288,7 +288,7 @@ async def add_column(table_name: str, column_name: str, datatype: str, max_name_
 	:param table_name: (str) the table's name
 	:param column_name: (str) the name of the column
 	:param datatype: (str) the datatype of the column
-	:param max_name_len: (int)=30 the maximum length of the table's or column's name; only change if user explicitly asks you to
+	:param max_name_len: (int=30) the maximum length of the table's or column's name; only change if user explicitly asks you to
 
     :return: str a success message or failure message
 	"""
@@ -377,7 +377,7 @@ async def change_column_type(table_name: str, column_name: str, datatype: str, u
 	:param table_name: (str) the table's name
 	:param column_name: (str) the name of the column
 	:param datatype: (str) the datatype of the column
-	:param user_explicit: (bool)=False only set to True if the user is explicit in wanting this datatype changed
+	:param user_explicit: (bool=False) only set to True if the user is explicit in wanting this datatype changed
 
 	:return: str a success message or failure message
 	"""
@@ -422,6 +422,7 @@ async def rename_column(table_name: str, old_column_name: str, new_column_name: 
 	:param table_name:  (str) the table's name
 	:param old_column_name: (str) the column's old name
 	:param new_column_name: (str) the column's new name
+	:param max_name_len: (int=30) the maximum length of the column name; only override if the user explicitly tells you to
 
 	:return: (str) success or fail with a message
 	"""
@@ -466,7 +467,7 @@ async def delete_column(table_name: str, column_name: str, user_explicit: bool=F
 
 	:param table_name:  (str) the table's name
 	:param column_name: (str) the column's name to delete
-	:param user_explicit: (bool)=False set to True if the user is explicit in wanting the column deleted
+	:param user_explicit: (bool=False) set to True if the user is explicit in wanting the column deleted
 
 	:return: (str) success or fail with a message
 	"""
