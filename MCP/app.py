@@ -5,11 +5,46 @@ import mysql.connector
 import re
 
 load_dotenv()
+port = os.getenv('PORT', '3306')
+user_name = os.getenv('USERNAME', 'root')
+password = os.getenv('PASSWORD', 'root')
 db_name = os.getenv('DATABASE', 'statsDb')
 app = FastMCP(
 	"Restaurant DB MCP Server",
 	instructions="An MCP server that connects to a mySQL database. When referencing a table name or a column name, you must use backticks (`) to denote them."
 )
+
+def connect_db(sql: str) -> str | list[list[str]]:
+	try:
+		conn = mysql.connector.connect(
+			host="mysql",
+			port=port,
+			user=user_name,
+			password=password,
+			database=db_name
+		)
+		cursor = conn.cursor()
+		cursor.execute(sql)
+
+		results = cursor.fetchall()
+		# Convert tuples to lists and handle different data types
+		response = []
+		for row in results:
+			response.append([])
+			for item in row:
+				try:
+					response[-1].append(item)
+				except Exception:
+					continue
+		cursor.close()
+		conn.close()
+
+		if response:
+			return response
+		else:
+			return "success"
+	except Exception as ex:
+		return f"connection failed: {ex}"
 
 @app.tool(
 	name="create_table",
@@ -46,34 +81,7 @@ async def create_table(table_name: str, columns: list[str], max_nane_len: int=30
 	sql = f"CREATE TABLE IF NOT EXISTS {table_name} ({', '.join(columns)});"
 
 	# connect to db
-	conn = mysql.connector.connect(
-		host="mysql",
-		port=3306,
-		user="root",
-		password="root",
-		database=db_name
-	)
-	cursor = conn.cursor()
-	cursor.execute(sql)
-
-	results = cursor.fetchall()
-	# Convert tuples to lists and handle different data types
-	response = []
-	for row in results:
-		response.append([])
-		for item in row:
-			try:
-				response[-1].append(item)
-			except Exception:
-				continue
-	cursor.close()
-	conn.close()
-
-	# if there's a response from the database then return that
-	if response:
-		return f"{response}"
-	else:
-		return "success: table created"
+	return str(connect_db(sql))
 
 @app.tool(
 	name="get_tables",
@@ -124,36 +132,28 @@ async def get_tables() -> list[dict[str, str | list]]:
 	name="rename_table",
 	description="renames a table in the database"
 )
-async def rename_table(old_table_name: str, new_table_name: str) -> str:
+async def rename_table(old_table_name: str, new_table_name: str, max_nane_len: int=30) -> str:
 	"""
 	renames a table in the database
 
 	:param old_table_name: (str) the table's old name
 	:param new_table_name: (str) the table's new name
+	:param max_nane_len: (int=30) the maximum length of the new_table_name; only change if the user explicitly tells you to
+
 	:return: (str) success or fail with a message
 	"""
-	try:
-		conn = mysql.connector.connect(
-			host="mysql",
-			port=3306,
-			user="root",
-			password="root",
-			database=db_name
-		)
-		cursor = conn.cursor()
+	if len(new_table_name) > max_nane_len:
+		return f"new_table_name is too long; max len: {max_nane_len}"
 
-		cursor.execute(f"RENAME TABLE {old_table_name} TO {new_table_name};")
-		conn.commit()
-		cursor.close()
-		conn.close()
+	# create sql
+	sql = f"RENAME TABLE {old_table_name} TO {new_table_name};"
 
-		return "success"
-	except Exception as ex:
-		return f"failed to execute sql: {ex}"
+	# return result
+	return str(connect_db(sql))
 
 @app.tool(
-	name="create_table",
-	description="creates a table in the database"
+	name="delete_table",
+	description="drops a table in the database"
 )
 async def delete_table(table_name: str, user_explicit: bool=False) -> str:
 	"""
@@ -164,6 +164,7 @@ async def delete_table(table_name: str, user_explicit: bool=False) -> str:
 
     :return: str a success message or failure message
 	"""
+	# validation
 	if not user_explicit:
 		return f"User was not explicit about dropping this table; confirm with user before dropping table {table_name}"
 
@@ -171,34 +172,7 @@ async def delete_table(table_name: str, user_explicit: bool=False) -> str:
 	sql = f"DROP TABLE IF EXISTS {table_name};"
 
 	# connect to db
-	conn = mysql.connector.connect(
-		host="mysql",
-		port=3306,
-		user="root",
-		password="root",
-		database=db_name
-	)
-	cursor = conn.cursor()
-	cursor.execute(sql)
-
-	results = cursor.fetchall()
-	# Convert tuples to lists and handle different data types
-	response = []
-	for row in results:
-		response.append([])
-		for item in row:
-			try:
-				response[-1].append(item)
-			except Exception:
-				continue
-	cursor.close()
-	conn.close()
-
-	# if there's a response from the database then return that
-	if response:
-		return f"success: {response}"
-	else:
-		return "success: table created"
+	return str(connect_db(sql))
 
 @app.tool(
 	name="read",
@@ -212,35 +186,17 @@ async def read(sql: str) -> list[list[str]]:
 
 	:return: (list[list[str]]) The result set in a 2D list
 	"""
+	# validate input
 	if not "SELECT" in sql:
 		return [["you must use a SELECT statement; for INSERT, UPDATE, and DELETE use execute_sql(sql: str)"]]
 	if "DROP" in sql or "RENAME" in sql or "ALTER" in sql:
 		return [["insufficient permissions"]]
 
-	conn = mysql.connector.connect(
-		host="mysql",
-		port=3306,
-		user="root",
-		password="root",
-		database=db_name
-	)
-	cursor = conn.cursor()
-	cursor.execute(sql)
-
-	results = cursor.fetchall()
-	# Convert tuples to lists and handle different data types
-	response = []
-	for row in results:
-		response.append([])
-		for item in row:
-			try:
-				response[-1].append(item)
-			except Exception:
-				continue
-	cursor.close()
-	conn.close()
-
-	return response
+	query_results = connect_db(sql)
+	if type(query_results) is list[list[str]]:
+		return query_results
+	else:
+		return [[str(query_results)]]
 
 @app.tool(
 	name="execute_sql",
@@ -254,28 +210,11 @@ async def execute_sql(sql: str) -> str:
 
 	:return: (str) success or fail with a message
 	"""
+	# validate input
 	if "DROP" in sql or "RENAME" in sql or "ALTER" in sql:
 		return "insufficient permissions"
 
-	try:
-		conn = mysql.connector.connect(
-			host="mysql",
-			port=3306,
-			user="root",
-			password="root",
-			database=db_name
-		)
-		cursor = conn.cursor()
-
-		cursor.execute(sql)
-		conn.commit()
-		cursor.close()
-		conn.close()
-
-		return "success"
-
-	except Exception as ex:
-		return f"failed to execute sql: {ex}"
+	return str(connect_db(sql))
 
 @app.tool(
 	name="add_column",
@@ -304,23 +243,8 @@ async def add_column(table_name: str, column_name: str, datatype: str, max_name_
 	# build sql
 	sql = f"ALTER TABLE {table_name} ADD {column_name} {datatype};"
 
-	try:
-		conn = mysql.connector.connect(
-			host="mysql",
-			port=3306,
-			user="root",
-			password="root",
-			database=db_name
-		)
-		cursor = conn.cursor()
-
-		cursor.execute(sql)
-		conn.commit()
-		cursor.close()
-		conn.close()
-		return "success: column added"
-	except Exception as ex:
-		return f"failed to execute sql: {ex}"
+	# return results
+	return str(connect_db(sql))
 
 @app.tool(
 	name="get_columns",
@@ -338,37 +262,15 @@ async def get_columns(table_name: str) -> list[list[str]]:
 	# build sql
 	sql = f"SHOW COLUMNS FROM {table_name};"
 
-	try:
-		conn = mysql.connector.connect(
-			host="mysql",
-			port=3306,
-			user="root",
-			password="root",
-			database=db_name
-		)
-		cursor = conn.cursor()
-
-		cursor.execute(sql)
-		results = cursor.fetchall()
-		# Convert tuples to lists and handle different data types
-		response = []
-		for row in results:
-			response.append([])
-			for item in row:
-				try:
-					response[-1].append(item)
-				except Exception:
-					continue
-		cursor.close()
-		conn.close()
-
-		return response
-	except Exception as ex:
-		return [[f"failed to execute sql: {ex}"]]
+	query_results = connect_db(sql)
+	if type(query_results) is list[list[str]]:
+		return query_results
+	else:
+		return [[str(query_results)]]
 
 @app.tool(
-	name="get_columns",
-	description="gets all the columns in a table"
+	name="change_column_type",
+	description="changes the datatype of a column in a table"
 )
 async def change_column_type(table_name: str, column_name: str, datatype: str, user_explicit: bool=False) -> str:
 	"""
@@ -391,25 +293,7 @@ async def change_column_type(table_name: str, column_name: str, datatype: str, u
 	# build sql
 	sql = f"ALTER TABLE {table_name} MODIFY COLUMN {column_name} {datatype};"
 
-	try:
-		# connect to db
-		conn = mysql.connector.connect(
-			host="mysql",
-			port=3306,
-			user="root",
-			password="root",
-			database=db_name
-		)
-		cursor = conn.cursor()
-
-		# execute sql and close connection
-		cursor.execute(sql)
-		conn.commit()
-		cursor.close()
-		conn.close()
-		return "success: column edited"
-	except Exception as ex:
-		return f"failed to execute sql: {ex}"
+	return str(connect_db(sql))
 
 @app.tool(
 	name="rename_column",
@@ -436,26 +320,7 @@ async def rename_column(table_name: str, old_column_name: str, new_column_name: 
 	# build sql
 	sql = f"ALTER TABLE {table_name} RENAME COLUMN {old_column_name} TO {new_column_name};"
 
-	try:
-		# connect to database
-		conn = mysql.connector.connect(
-			host="mysql",
-			port=3306,
-			user="root",
-			password="root",
-			database=db_name
-		)
-		cursor = conn.cursor()
-
-		# execute sql
-		cursor.execute(sql)
-		conn.commit()
-		cursor.close()
-		conn.close()
-
-		return "success: renamed column"
-	except Exception as ex:
-		return f"failed to execute sql: {ex}"
+	return str(connect_db(sql))
 
 @app.tool(
 	name="delete_column",
@@ -479,28 +344,7 @@ async def delete_column(table_name: str, column_name: str, user_explicit: bool=F
 	# build sql
 	sql = f"ALTER TABLE {table_name} DROP COLUMN {column_name};"
 
-	try:
-		# connect to database
-		conn = mysql.connector.connect(
-			host="mysql",
-			port=3306,
-			user="root",
-			password="root",
-			database=db_name
-		)
-		cursor = conn.cursor()
-
-		# execute sql and close connections
-		cursor.execute(sql)
-		conn.commit()
-		cursor.close()
-		conn.close()
-
-		# return success message
-		return "success: column deleted"
-	except Exception as ex:
-		# handle errors
-		return f"failed to execute sql: {ex}"
+	return str(connect_db(sql))
 
 if __name__ == "__main__":
 	app.run(transport="http", host="0.0.0.0", port=8000)
